@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Water Quality AI Management System</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-container">
+        
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+            <!-- Logo Section -->
+            <div class="glass-panel logo-section">
+                <h1>Aquasentinel AI</h1>
+                <p>Water Quality Analysis System • V1 MVP</p>
+            </div>
+
+            <!-- Sample Ingress Registration Form -->
+            <div class="glass-panel registration-box">
+                <h2>Register Water Sample</h2>
+                <form id="register-sample-form">
+                    <div class="form-group">
+                        <label for="reg-location">Collection Location</label>
+                        <input type="text" id="reg-location" class="form-input" placeholder="e.g., Station 3A, River Jordan" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-date">Collection Date/Time</label>
+                        <input type="datetime-local" id="reg-date" class="form-input" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-source">Water Source Type</label>
+                        <select id="reg-source" class="form-input">
+                            <option value="Tap">Tap / Municipal</option>
+                            <option value="River">River / Stream</option>
+                            <option value="Lake">Lake / Reservoir</option>
+                            <option value="Well">Well / Groundwater</option>
+                            <option value="Wastewater">Wastewater Discharge</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-notes">Field Observations</label>
+                        <input type="text" id="reg-notes" class="form-input" placeholder="e.g., Rainfall within 24h">
+                    </div>
+                    <button type="submit" class="btn">Register Sample</button>
+                </form>
+            </div>
+
+            <!-- List of Samples -->
+            <div class="glass-panel samples-list-box">
+                <div class="list-header">
+                    <h2>Registered Samples</h2>
+                    <span id="samples-count" class="status-badge status-registered">0</span>
+                </div>
+                <div class="search-bar">
+                    <input type="text" id="search-location" class="form-input" placeholder="Search by location...">
+                </div>
+                <div id="samples-list" class="samples-scroll">
+                    <!-- Sample items populated by JS -->
+                    <p style="text-align: center; color: var(--text-secondary); margin-top: 20px; font-size: 13px;">No samples found.</p>
+                </div>
+            </div>
+        </aside>
+
+        <!-- MAIN WORKSPACE -->
+        <main class="main-content">
+            
+            <!-- Default Welcome Display -->
+            <div id="welcome-panel" class="welcome-panel glass-panel">
+                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>
+                </svg>
+                <h2>Welcome to Aquasentinel AI</h2>
+                <p>Select a sample from the sidebar list or register a new sample to input laboratory readings and initiate AI water quality analysis.</p>
+            </div>
+
+            <!-- Ingress & Analysis Workspace (initially hidden) -->
+            <div id="workspace-panel" class="glass-panel" style="display: none;">
+                <!-- Header -->
+                <div class="workspace-header">
+                    <div class="workspace-title">
+                        <h2 id="current-sample-location">River Jordan - Station 3A</h2>
+                        <p id="current-sample-meta">ID: 12 • Registered on 2026-06-22 • Source: River</p>
+                    </div>
+                    <span id="current-sample-status" class="status-badge status-registered">Registered</span>
+                </div>
+
+                <!-- Step 1: Parameter Readings Form -->
+                <form id="measurements-form" style="margin-top: 20px;">
+                    <div class="parameter-grid">
+                        
+                        <!-- Physical parameters -->
+                        <div class="param-category">
+                            <h3>Physical Parameters</h3>
+                            <div class="form-group">
+                                <label for="m-temp">Temperature (°C)</label>
+                                <input type="number" step="any" id="m-temp" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="m-turbidity">Turbidity (NTU)</label>
+                                <input type="number" step="any" id="m-turbidity" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="m-conductivity">Conductivity (µS/cm)</label>
+                                <input type="number" step="any" id="m-conductivity" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="m-tds">Total Dissolved Solids (mg/L)</label>
+                                <input type="number" step="any" id="m-tds" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="m-color">Water Color</label>
+                                <input type="text" id="m-color" class="form-input" placeholder="e.g., Clear, Brownish">
+                            </div>
+                            <div class="form-group">
+                                <label for="m-odor">Water Odor</label>
+                                <input type="text" id="m-odor" class="form-input" placeholder="e.g., Odorless, Chlorinated">
+                            </div>
+                        </div>
+
+                        <!-- Chemical parameters -->
+                        <div class="param-category">
+                            <h3>Chemical Parameters</h3>
+                            <div class="form-group">
+                                <label for="m-ph">pH Value</label>
+                                <input type="number" step="any" id="m-ph" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="m-do">Dissolved Oxygen (mg/L)</label>
+                                <input type="number" step="any" id="m-do" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="m-bod">Biological Oxygen Demand (mg/L)</label>
+                                <input type="number" step="any" id="m-bod" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="m-cod">Chemical Oxygen Demand (mg/L)</label>
+                                <input type="number" step="any" id="m-cod" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="m-nitrate">Nitrate (mg/L)</label>
+                                <input type="number" step="any" id="m-nitrate" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="m-phosphate">Phosphate (mg/L)</label>
+                                <input type="number" step="any" id="m-phosphate" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="m-chloride">Chloride (mg/L)</label>
+                                <input type="number" step="any" id="m-chloride" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="m-hardness">Total Hardness (mg/L)</label>
+                                <input type="number" step="any" id="m-hardness" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="m-alkalinity">Total Alkalinity (mg/L)</label>
+                                <input type="number" step="any" id="m-alkalinity" class="form-input">
+                            </div>
+                        </div>
+
+                        <!-- Microbiological parameters -->
+                        <div class="param-category">
+                            <h3>Microbiological Parameters</h3>
+                            <div class="form-group">
+                                <label for="m-total-coliforms">Total Coliforms (CFU/100mL)</label>
+                                <input type="number" step="any" id="m-total-coliforms" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="m-fecal-coliforms">Fecal Coliforms (CFU/100mL)</label>
+                                <input type="number" step="any" id="m-fecal-coliforms" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="m-ecoli">E. Coli count (CFU/100mL)</label>
+                                <input type="number" step="any" id="m-ecoli" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="m-plate-count">Total Plate Count (CFU/mL)</label>
+                                <input type="number" step="any" id="m-plate-count" class="form-input">
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- Ingress Submission -->
+                    <div style="margin-top: 24px; display: flex; gap: 12px;">
+                        <button type="submit" class="btn" style="flex: 1;">Save Lab Measurements</button>
+                        <button type="button" id="trigger-analysis-btn" class="btn" style="flex: 1; background: linear-gradient(135deg, #10B981 0%, #059669 100%);" disabled>
+                            Generate AI Quality Report
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Warnings and Errors Ingress Panel -->
+                <div id="validation-errors-box" class="alert-box alert-danger" style="display: none;">
+                    <h4>Validation Rejection Errors</h4>
+                    <ul id="validation-errors-list"></ul>
+                </div>
+                <div id="validation-warnings-box" class="alert-box alert-warning" style="display: none;">
+                    <h4>Validation Warnings</h4>
+                    <ul id="validation-warnings-list"></ul>
+                </div>
+
+                <!-- Step 2: Diagnostic & Markdown Report View -->
+                <div id="analysis-report-box" style="margin-top: 32px; border-top: 1px solid var(--border-card); padding-top: 24px; display: none;">
+                    <div class="workspace-header">
+                        <div class="workspace-title">
+                            <h2>AI Diagnostic Evaluation</h2>
+                            <p>Derived by multi-agent analysis checks against WHO thresholds.</p>
+                        </div>
+                        <button type="button" class="btn" style="width: auto; padding: 8px 16px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-card);" onclick="window.print()">
+                            Print/Save Report
+                        </button>
+                    </div>
+
+                    <div class="wqi-card-container">
+                        <div class="wqi-gauge">
+                            <span style="font-size: 11px; text-transform: uppercase; color: var(--text-secondary);">Water Quality Index</span>
+                            <div id="wqi-score-num" class="wqi-number">--</div>
+                            <span id="wqi-classification-grade" class="wqi-grade grade-good">--</span>
+                        </div>
+                        <div class="wqi-details">
+                            <p id="analysis-summary-preview" style="color: var(--text-secondary); font-size: 14px; line-height: 1.5;">
+                                AI Diagnosis is ready. Read the synthesized report document below.
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- full report rendering box -->
+                    <div id="report-markdown-preview" class="report-view glass-panel">
+                        <!-- Markdown text injected here -->
+                    </div>
+                </div>
+
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Script Entrypoint -->
+    <script src="app.js"></script>
+</body>
+</html>
