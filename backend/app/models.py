@@ -3,68 +3,73 @@ from sqlalchemy import Column, Integer, String, Float, Text, DateTime, ForeignKe
 from sqlalchemy.orm import relationship
 from backend.app.database import Base
 
-class WaterSample(Base):
-    __tablename__ = "water_samples"
+class Sample(Base):
+    __tablename__ = "samples"
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    sample_name = Column(String(255), nullable=False)
+    sample_type = Column(String(100), nullable=False) # e.g. Drinking Water, Groundwater, etc.
+    source_location = Column(String(255), nullable=False, index=True)
     collection_date = Column(DateTime, nullable=False)
-    location = Column(String(255), nullable=False, index=True)
-    source_type = Column(String(100), nullable=False)
-    status = Column(String(50), default="Registered", nullable=False)
-    notes = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    registration_date = Column(DateTime, default=datetime.utcnow, nullable=False)
+    collected_by = Column(String(100), nullable=True)
+    received_by = Column(String(100), nullable=True)
+    field_observation = Column(Text, nullable=True) # Textual observations: e.g. "Slight turbidity observed"
+    status = Column(String(50), default="Registered", nullable=False) # Registered, Measured, Analyzed
 
     # Relationships
-    measurements = relationship("Measurement", back_populates="sample", uselist=False, cascade="all, delete-orphan")
-    report = relationship("Report", back_populates="sample", uselist=False, cascade="all, delete-orphan")
+    parameters = relationship("Parameter", back_populates="sample", cascade="all, delete-orphan")
+    reports = relationship("AIReport", back_populates="sample", cascade="all, delete-orphan")
 
-class Measurement(Base):
-    __tablename__ = "measurements"
+class Parameter(Base):
+    __tablename__ = "parameters"
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
-    sample_id = Column(Integer, ForeignKey("water_samples.id", ondelete="CASCADE"), unique=True, index=True, nullable=False)
-
-    # Physical Parameters
-    temperature = Column(Float, nullable=True)
-    turbidity = Column(Float, nullable=True)
-    conductivity = Column(Float, nullable=True)
-    tds = Column(Float, nullable=True)
-    color = Column(String(50), nullable=True)
-    odor = Column(String(50), nullable=True)
-
-    # Chemical Parameters
-    ph = Column(Float, nullable=True)
-    dissolved_oxygen = Column(Float, nullable=True)
-    bod = Column(Float, nullable=True)
-    cod = Column(Float, nullable=True)
-    nitrate = Column(Float, nullable=True)
-    phosphate = Column(Float, nullable=True)
-    chloride = Column(Float, nullable=True)
-    hardness = Column(Float, nullable=True)
-    alkalinity = Column(Float, nullable=True)
-
-    # Microbiological Parameters
-    total_coliforms = Column(Float, nullable=True)
-    fecal_coliforms = Column(Float, nullable=True)
-    e_coli = Column(Float, nullable=True)
-    total_plate_count = Column(Float, nullable=True)
-
-    recorded_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    sample_id = Column(Integer, ForeignKey("samples.id", ondelete="CASCADE"), index=True, nullable=False)
+    parameter_name = Column(String(100), nullable=False) # e.g. ph, tds, lead, color
+    parameter_value = Column(String(255), nullable=False) # Stored as String to support text values like "Clear", "Odorless"
+    parameter_unit = Column(String(50), nullable=True)
+    entered_date = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     # Relationships
-    sample = relationship("WaterSample", back_populates="measurements")
+    sample = relationship("Sample", back_populates="parameters")
 
-class Report(Base):
-    __tablename__ = "reports"
+class AIReport(Base):
+    __tablename__ = "ai_reports"
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
-    sample_id = Column(Integer, ForeignKey("water_samples.id", ondelete="CASCADE"), unique=True, index=True, nullable=False)
-    wqi_score = Column(Float, nullable=False)
-    wqi_classification = Column(String(50), nullable=False)
-    diagnostic_summary = Column(Text, nullable=False)
-    recommendations = Column(Text, nullable=False)
-    full_report_markdown = Column(Text, nullable=False)
-    generated_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    sample_id = Column(Integer, ForeignKey("samples.id", ondelete="CASCADE"), index=True, nullable=False)
+    report_text = Column(Text, nullable=False) # The full report (markdown format)
+    wqi = Column(Float, nullable=True) # Computed WQI score
+    risk_level = Column(String(50), nullable=True) # e.g. Low, Medium, High, Critical
+    recommendations = Column(Text, nullable=True) # Actionable recommendations
+    compliance_status = Column(String(100), nullable=True) # e.g. Compliant, Non-Compliant
+    ai_model_used = Column(String(50), default="gemini-2.5-flash", nullable=False)
+    generated_date = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     # Relationships
-    sample = relationship("WaterSample", back_populates="report")
+    sample = relationship("Sample", back_populates="reports")
+
+class WaterQualityStandard(Base):
+    __tablename__ = "water_quality_standards"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    sample_type = Column(String(100), nullable=False, index=True) # e.g. Drinking Water
+    parameter_name = Column(String(100), nullable=False) # e.g. ph, tds
+    parameter_category = Column(String(50), nullable=False) # Physical, Chemical, Microbiological, Heavy Metals
+    parameter_label = Column(String(100), nullable=False) # e.g. pH Value, TDS
+    min_value = Column(Float, nullable=True) # min allowed limit (e.g. 6.5 for pH)
+    max_value = Column(Float, nullable=True) # max allowed limit (e.g. 8.5 for pH, 500 for TDS)
+    unit = Column(String(50), nullable=True) # e.g. mg/L
+    standard_source = Column(String(100), nullable=True) # e.g. WHO Guidelines
+
+class LaboratoryProfile(Base):
+    __tablename__ = "laboratory_profiles"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    laboratory_name = Column(String(255), nullable=False)
+    laboratory_logo = Column(Text, nullable=True) # Base64 encoded logo string or file path
+    laboratory_address = Column(String(255), nullable=False)
+    laboratory_email = Column(String(100), nullable=False)
+    laboratory_phone = Column(String(50), nullable=False)
+    accreditation_number = Column(String(100), nullable=False)

@@ -6,3 +6,4 @@ pydantic-settings>=2.2.0
 google-genai>=0.1.1
 python-multipart>=0.0.9
 pytest>=8.0.0
+reportlab>=4.1.0

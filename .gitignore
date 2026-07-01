@@ -1,26 +1,98 @@
-# Python
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
+# =============================================================
+# Astrext AquaSentinel — .gitignore
+# =============================================================
 
-# Virtual Environment
+# ─── Python ───────────────────────────────────────────────────
+# Byte-compiled / optimized files (all nested directories)
+**/__pycache__/
+*.py[cod]
+*.pyd
+*.pyo
+*.pyw
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
+*.egg
+MANIFEST
+.eggs/
+pip-log.txt
+pip-delete-this-directory.txt
+*.whl
+
+# ─── Virtual Environments ─────────────────────────────────────
+# Root-level venvs
 venv/
 .venv/
+env/
+ENV/
+# Backend-scoped venv (backend/.venv)
+backend/venv/
+backend/.venv/
+backend/env/
 
-# Environment Variables
+# ─── Secrets & Environment Variables ─────────────────────────
+# NEVER commit API keys or credentials
 .env
+.env.*
+*.env
+backend/.env
+backend/.env.*
+!.env.example
 
-# IDE
+# ─── Database Files ───────────────────────────────────────────
+*.db
+*.sqlite
+*.sqlite3
+
+# ─── Testing & Coverage ───────────────────────────────────────
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+*.cover
+nosetests.xml
+test-results/
+
+# ─── Type Checking & Linting ──────────────────────────────────
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.ruff_cache/
+
+# ─── IDE & Editor ─────────────────────────────────────────────
 .vscode/
 .idea/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+*~
 
-# Database
-*.db
-
-# Logs
-*.log
-
-# OS Files
+# ─── OS Files ─────────────────────────────────────────────────
 .DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
 Thumbs.db
+desktop.ini
+
+# ─── Logs & Runtime ───────────────────────────────────────────
+*.log
+*.pid
+*.seed
+*.pid.lock
+logs/
+
+# ─── ReportLab / PDF Build Artifacts ─────────────────────────
+*.tmp
+*.temp
+
+# ─── Node (if ever used for tooling) ─────────────────────────
+node_modules/
+npm-debug.log*
+yarn-error.log*

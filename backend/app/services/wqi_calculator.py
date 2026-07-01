@@ -1,65 +1,88 @@
-from typing import Dict, Any, Tuple
+from typing import Dict, Any, Tuple, Optional
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
-# Standard parameters configuration: (Standard Limit S_i, Unit Weight w_i, Ideal Value V_ideal)
-# Note: Unit weights reflect relative importance of parameters.
-WQI_PARAMETERS = {
-    "ph": {"limit": 8.5, "weight": 0.219, "ideal": 7.0},
-    "dissolved_oxygen": {"limit": 5.0, "weight": 0.370, "ideal": 14.6},
-    "turbidity": {"limit": 5.0, "weight": 0.097, "ideal": 0.0},
-    "tds": {"limit": 500.0, "weight": 0.097, "ideal": 0.0},
-    "conductivity": {"limit": 300.0, "weight": 0.097, "ideal": 0.0},
-    "bod": {"limit": 5.0, "weight": 0.370, "ideal": 0.0},
-    "cod": {"limit": 10.0, "weight": 0.097, "ideal": 0.0},
-    "nitrate": {"limit": 45.0, "weight": 0.049, "ideal": 0.0},
-    "chloride": {"limit": 250.0, "weight": 0.009, "ideal": 0.0},
-    "total_coliforms": {"limit": 50.0, "weight": 0.370, "ideal": 0.0},
-    "e_coli": {"limit": 1.0, "weight": 0.370, "ideal": 0.0}
+# Configuration of mathematical weights and ideal values for WQI parameters
+# Formula: WQI = sum(q_i * w_i) / sum(w_i)
+# Weights and ideals represent biological/chemical significance and do not vary by type.
+WQI_CONFIG = {
+    "ph": {"weight": 0.219, "ideal": 7.0, "default_limit": 8.5},
+    "dissolved_oxygen": {"weight": 0.370, "ideal": 14.6, "default_limit": 5.0},
+    "turbidity": {"weight": 0.097, "ideal": 0.0, "default_limit": 5.0},
+    "tds": {"weight": 0.097, "ideal": 0.0, "default_limit": 500.0},
+    "conductivity": {"weight": 0.097, "ideal": 0.0, "default_limit": 300.0},
+    "electrical_conductivity": {"weight": 0.097, "ideal": 0.0, "default_limit": 300.0},
+    "bod": {"weight": 0.370, "ideal": 0.0, "default_limit": 5.0},
+    "cod": {"weight": 0.097, "ideal": 0.0, "default_limit": 10.0},
+    "nitrate": {"weight": 0.049, "ideal": 0.0, "default_limit": 45.0},
+    "chloride": {"weight": 0.009, "ideal": 0.0, "default_limit": 250.0},
+    "total_coliforms": {"weight": 0.370, "ideal": 0.0, "default_limit": 50.0},
+    "e_coli": {"weight": 0.370, "ideal": 0.0, "default_limit": 1.0}
 }
 
-def calculate_wqi(measurements: Dict[str, Any]) -> Tuple[float, str]:
+def calculate_wqi(measurements: Dict[str, Any], sample_type: str = "Drinking Water", db: Optional[Session] = None) -> Tuple[float, str]:
     """
     Calculates the Water Quality Index (WQI) using the Weighted Arithmetic Index method.
-    Formula: WQI = sum(q_i * w_i) / sum(w_i)
-    Where:
-        q_i = 100 * (V_i - V_ideal) / (S_i - V_ideal)
-        w_i = unit weight of parameter i
+    Dynamic standard thresholds are fetched from the database for the given sample_type.
+    Falls back to hardcoded default limits if db is not provided.
     """
     sum_q_w = 0.0
     sum_w = 0.0
 
-    for param, config in WQI_PARAMETERS.items():
+    # Fetch standards from DB if session is available
+    standards_dict = {}
+    if db is not None:
+        try:
+            standards_rows = db.execute(
+                text("SELECT parameter_name, min_value, max_value FROM water_quality_standards WHERE sample_type = :type"),
+                {"type": sample_type}
+            ).all()
+            standards_dict = {row.parameter_name: row for row in standards_rows}
+        except Exception:
+            pass
+
+    for param, config in WQI_CONFIG.items():
         val = measurements.get(param)
         if val is None:
             continue
+        
+        try:
+            float_val = float(val)
+        except ValueError:
+            continue
 
-        limit = config["limit"]
         weight = config["weight"]
         ideal = config["ideal"]
-
-        # Calculate Quality Rating (q_i)
+        
+        std_row = standards_dict.get(param) if standards_dict else None
+        
         if param == "ph":
-            # pH has a specific formula where it can deviate above or below 7
-            q_i = 100 * (abs(val - 7.0) / (8.5 - 7.0))
+            limit = std_row.max_value if std_row else config["default_limit"]
+            if limit is None:
+                limit = 8.5
+            q_i = 100 * (abs(float_val - 7.0) / (limit - 7.0)) if limit > 7.0 else 100.0
         elif param == "dissolved_oxygen":
-            # For Dissolved Oxygen, higher is better. Ideal is 14.6, standard minimum limit is 5.0
-            if val >= 14.6:
+            limit = std_row.min_value if std_row else config["default_limit"]
+            if limit is None:
+                limit = 5.0
+            if float_val >= 14.6:
                 q_i = 0.0
             else:
-                q_i = 100 * ((14.6 - val) / (14.6 - 5.0))
+                q_i = 100 * ((14.6 - float_val) / (14.6 - limit)) if 14.6 > limit else 100.0
         else:
-            # Standard contaminants (ideal is 0)
-            q_i = 100 * (val / limit)
+            limit = std_row.max_value if std_row else config["default_limit"]
+            if limit is None:
+                limit = config["default_limit"]
+            q_i = 100 * (float_val / limit) if limit > 0.0 else 100.0
 
         sum_q_w += q_i * weight
         sum_w += weight
 
-    # If no valid parameters for calculation, return default poor/neutral values
     if sum_w == 0.0:
         return 50.0, "Poor"
 
     wqi_score = sum_q_w / sum_w
 
-    # Classifications based on Weighted Arithmetic WQI
     if wqi_score <= 25.0:
         classification = "Excellent"
     elif wqi_score <= 50.0:

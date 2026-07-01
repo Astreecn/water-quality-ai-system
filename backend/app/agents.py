@@ -20,237 +20,366 @@ def get_genai_client():
 # ==========================================
 # 1. Data Collection Agent
 # ==========================================
-def run_collection_agent(measurements: Dict[str, Any]) -> Tuple[bool, List[str], List[str]]:
+def run_collection_agent(measurements: Dict[str, Any], standards: List[Dict[str, Any]]) -> Tuple[bool, List[str], List[str]]:
     """
-    Validates physical, chemical, and microbiological measurements.
+    Validates physical, chemical, and microbiological measurements against standard ranges.
     Returns: (is_valid, errors, warnings)
     """
-    # 1. Python baseline validation checks (Always run as base checks)
     errors = []
     warnings = []
 
-    # Value ranges
+    # Map standards for quick lookup
+    std_map = {std["parameter_name"]: std for std in standards}
+
+    # 1. Check physical ranges using Python logic first
     ph = measurements.get("ph")
-    if ph is not None and (ph < 0.0 or ph > 14.0):
-        errors.append(f"pH value ({ph}) is physically impossible. Must be between 0.0 and 14.0.")
-    
+    if ph is not None:
+        try:
+            ph_val = float(ph)
+            if ph_val < 0.0 or ph_val > 14.0:
+                errors.append(f"pH value ({ph_val}) is physically impossible. Must be between 0.0 and 14.0.")
+        except ValueError:
+            errors.append(f"pH value must be a valid number.")
+
     temp = measurements.get("temperature")
     if temp is not None:
-        if temp < -5.0 or temp > 100.0:
-            errors.append(f"Temperature value ({temp}°C) is outside physical boundaries.")
-        elif temp > 40.0:
-            warnings.append(f"Temperature value ({temp}°C) is highly elevated for typical natural water sources.")
+        try:
+            temp_val = float(temp)
+            if temp_val < -5.0 or temp_val > 100.0:
+                errors.append(f"Temperature value ({temp_val}°C) is outside physical boundaries.")
+            elif temp_val > 40.0:
+                warnings.append(f"Temperature value ({temp_val}°C) is highly elevated for typical water sources.")
+        except ValueError:
+            errors.append(f"Temperature value must be a valid number.")
 
-    # Cross-parameter logic
-    e_coli = measurements.get("e_coli")
-    fecal = measurements.get("fecal_coliforms")
-    total_col = measurements.get("total_coliforms")
+    # Cross-parameter sanity checks
+    try:
+        e_coli = float(measurements.get("e_coli")) if measurements.get("e_coli") is not None else None
+        fecal = float(measurements.get("fecal_coliforms")) if measurements.get("fecal_coliforms") is not None else None
+        total_col = float(measurements.get("total_coliforms")) if measurements.get("total_coliforms") is not None else None
+        
+        if e_coli is not None and total_col is not None and e_coli > total_col:
+            errors.append(f"Inconsistent Microbiology: E. coli ({e_coli}) cannot exceed Total Coliforms ({total_col}).")
+        if fecal is not None and total_col is not None and fecal > total_col:
+            errors.append(f"Inconsistent Microbiology: Fecal Coliforms ({fecal}) cannot exceed Total Coliforms ({total_col}).")
+    except ValueError:
+        errors.append("Microbiological readings must be valid numbers.")
 
-    if e_coli is not None and fecal is not None and e_coli > fecal:
-        errors.append(f"Inconsistent Microbiology: E. coli count ({e_coli} CFU) cannot exceed Fecal Coliforms ({fecal} CFU).")
-    
-    if fecal is not None and total_col is not None and fecal > total_col:
-        errors.append(f"Inconsistent Microbiology: Fecal Coliforms ({fecal} CFU) cannot exceed Total Coliforms ({total_col} CFU).")
+    try:
+        bod = float(measurements.get("bod")) if measurements.get("bod") is not None else None
+        cod = float(measurements.get("cod")) if measurements.get("cod") is not None else None
+        if bod is not None and cod is not None and bod > cod:
+            errors.append(f"Inconsistent Oxygen Demand: BOD ({bod} mg/L) cannot be higher than COD ({cod} mg/L).")
+    except ValueError:
+        errors.append("BOD and COD must be valid numbers.")
 
-    bod = measurements.get("bod")
-    cod = measurements.get("cod")
-    if bod is not None and cod is not None and bod > cod:
-        errors.append(f"Inconsistent Oxygen Demand: BOD ({bod} mg/L) cannot be higher than COD ({cod} mg/L).")
+    try:
+        tds = float(measurements.get("tds")) if measurements.get("tds") is not None else None
+        cond = float(measurements.get("conductivity") or measurements.get("electrical_conductivity") or 0.0)
+        if tds and cond and tds >= cond:
+            warnings.append(f"Suspicious Reading: TDS ({tds} mg/L) is normally lower than Conductivity ({cond} µS/cm).")
+    except ValueError:
+        pass
 
-    tds = measurements.get("tds")
-    cond = measurements.get("conductivity")
-    if tds is not None and cond is not None and tds >= cond:
-        warnings.append(f"Suspicious Reading: TDS ({tds} mg/L) is normally lower than Conductivity ({cond} µS/cm) (TDS ~ 0.67 * Conductivity).")
-
-    # Incompleteness checks
-    micro_fields = [e_coli, fecal, total_col, measurements.get("total_plate_count")]
-    if all(v is None for v in micro_fields):
-        warnings.append("No microbiological parameters entered. Report cannot certify biological potability.")
+    # Check incomplete warnings
+    has_values = any(val is not None for val in measurements.values())
+    if not has_values:
+        errors.append("No laboratory parameters entered. Record must have at least one valid parameter.")
 
     client = get_genai_client()
     if not client:
-        # Offline validation return
         return (len(errors) == 0, errors, warnings)
 
     # Let the LLM do an intelligent analytical verification sweep
     prompt = f"""
     You are a Laboratory Data Validation Assistant for Water Quality.
     Inspect the following laboratory measurements for physical, chemical, or biological inconsistencies:
-    {json.dumps(measurements, indent=2)}
+    Measurements: {json.dumps(measurements, indent=2)}
+    Active standards: {json.dumps(standards, indent=2)}
 
     Verify:
     - If TDS and Conductivity match approximate physical correlations (TDS should be around 0.55 to 0.80 of conductivity).
-    - If oxygen demand variables make sense (BOD must be less than COD, dissolved oxygen shouldn't be high if temperature is near boiling).
+    - If oxygen demand variables make sense (BOD must be less than COD).
     - If microbiological limits are logically consistent.
 
     Return your validation output in JSON format. Provide two lists:
     1. "errors": Critical inconsistencies that invalidate the record.
-    2. "warnings": Suspicious, incomplete, or slightly out of normal environmental range values.
+    2. "warnings": Suspicious, incomplete, or slightly out of normal range values.
 
     Respond ONLY with valid JSON containing the keys "errors" and "warnings".
     """
     try:
         response = client.models.generate_content(
-            model='gemini-1.5-flash',
+            model='gemini-2.5-flash',
             contents=prompt,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
             )
         )
         ai_res = json.loads(response.text)
-        # Append AI issues to our base list
         errors.extend(ai_res.get("errors", []))
         warnings.extend(ai_res.get("warnings", []))
     except Exception as e:
         logger.error(f"Data Collection Agent API run failed: {e}. Using local rules only.")
 
-    # Remove duplicates
     errors = list(set(errors))
     warnings = list(set(warnings))
     return (len(errors) == 0, errors, warnings)
 
 # ==========================================
-# 2. Water Quality Analysis Agent
+# 2. Water Quality Analysis & Report Generation
 # ==========================================
-def run_analysis_agent(measurements: Dict[str, Any], wqi_score: float, wqi_class: str, source_type: str) -> Dict[str, Any]:
+def generate_gemini_report(
+    sample_metadata: Dict[str, Any],
+    measurements: Dict[str, Any],
+    wqi_score: float,
+    wqi_class: str,
+    standards: List[Dict[str, Any]],
+    laboratory_profile: Dict[str, Any]
+) -> Dict[str, Any]:
     """
-    Performs standard compliance comparisons and diagnoses potential pollution signatures.
+    Orchestrates report generation via Gemini, assessing parameters dynamically against the passed standards.
+    Returns: {
+        "report_text": str,
+        "wqi": float,
+        "risk_level": str,
+        "recommendations": str,
+        "compliance_status": str,
+        "ai_model_used": str
+    }
     """
     client = get_genai_client()
     if not client:
-        # Offline rule-based fallback
-        diagnostic = f"Mathematical Water Quality Index (WQI) calculation results in a score of {wqi_score} ({wqi_class})."
-        recs = "Maintain regular testing intervals. "
-        
-        ph = measurements.get("ph")
-        do = measurements.get("dissolved_oxygen")
-        e_coli = measurements.get("e_coli")
-
-        exceeded = []
-        if ph is not None and (ph < 6.5 or ph > 8.5):
-            exceeded.append("pH outside potability range (6.5 - 8.5)")
-        if do is not None and do < 5.0:
-            exceeded.append("Dissolved Oxygen low (< 5.0 mg/L)")
-        if e_coli is not None and e_coli > 0:
-            exceeded.append("Escherichia coli detected (> 0 CFU/100mL)")
-
-        if exceeded:
-            diagnostic += f" Exceeded guidelines detected: {', '.join(exceeded)}."
-            recs += "Apply appropriate filtration, disinfection, or chemical adjustment."
-        else:
-            diagnostic += " Measured parameters are within typical guidelines."
-            recs += "Water is suitable for general local use."
-
-        return {
-            "wqi_score": wqi_score,
-            "wqi_classification": wqi_class,
-            "diagnostic_summary": diagnostic,
-            "recommendations": recs
-        }
+        return run_fallback_report(sample_metadata, measurements, wqi_score, wqi_class, standards, laboratory_profile)
 
     prompt = f"""
-    You are an Environmental Water Quality Expert.
-    Analyze these water measurements for a sample collected from a "{source_type}" source:
-    Measurements: {json.dumps(measurements, indent=2)}
-    WQI Score: {wqi_score}
-    WQI Classification: {wqi_class}
+    You are an Expert Environmental Laboratory Analyst.
+    Perform a complete compliance and risk assessment for a "{sample_metadata.get('sample_type')}" water sample based on the following:
 
-    Guidelines reference:
-    - Potable limits: pH (6.5 - 8.5), Turbidity (< 5 NTU), TDS (< 500 mg/L), E. coli (0 CFU/100mL), Nitrate (< 10 mg/L).
-    - Agricultural limits: E. coli (< 100 CFU/100mL), TDS (< 2000 mg/L).
+    SAMPLE METADATA:
+    - ID: {sample_metadata.get('id')}
+    - Name: {sample_metadata.get('sample_name')}
+    - Source Location: {sample_metadata.get('source_location')}
+    - Collection Date: {sample_metadata.get('collection_date')}
+    - Collected By: {sample_metadata.get('collected_by')}
+    - Received By: {sample_metadata.get('received_by')}
+    - Field Observation: {sample_metadata.get('field_observation')}
 
-    Perform these tasks:
-    1. Compare parameters against these standard guidelines. Highlight any exceedances.
-    2. Analyze relationships to pinpoint pollution sources:
-       - Low DO + high BOD/COD indicates organic waste loading.
-       - High Nitrate + Phosphate + Coliforms indicates agricultural runoff or sewage.
-       - High TDS + Conductivity indicates saline intrusion or industrial runoffs.
-    3. Draft:
-       - A structured diagnostic summary (Markdown formatting).
-       - Actionable mitigation recommendations.
+    LABORATORY MEASUREMENTS:
+    {json.dumps(measurements, indent=2)}
 
-    Return your output in JSON format with the keys:
-    - "diagnostic_summary": String (Markdown format) summarizing parameter comparisons and pollution diagnoses.
-    - "recommendations": String (Markdown format) outlining clear treatment and usage constraints.
+    WATER QUALITY STANDARDS (COMPLIANCE LIMITS):
+    {json.dumps(standards, indent=2)}
 
-    Respond ONLY with valid JSON.
+    CALCULATED WATER QUALITY INDEX (WQI):
+    - Score: {wqi_score}
+    - Category: {wqi_class}
+
+    LABORATORY INFORMATION:
+    {json.dumps(laboratory_profile, indent=2)}
+
+    INSTRUCTIONS:
+    1. Compare each measured parameter against its dynamic standards (min_value/max_value). List any parameter exceeding limits.
+    2. Determine the compliance status: "Compliant" (all parameters within limits), "Non-Compliant" (one or more exceedances), or "Partially Compliant".
+    3. Assess the Risk Level ("Low", "Medium", "High", "Critical"). Heavy metals (e.g. Lead, Mercury) or microbiological contaminants (E. coli) exceeding potable standards must immediately elevate risk to "High" or "Critical".
+    4. Provide clear, step-by-step treatment and usage recommendations.
+    5. Compile a formal, comprehensive laboratory report in markdown.
+
+    The Markdown report MUST contain exactly the following sections in order:
+    # Water Quality Analysis Report
+    ## Executive Summary
+    ## Sample Information
+    ## Physical Parameter Assessment
+    ## Chemical Parameter Assessment
+    ## Microbiological Assessment
+    ## Water Quality Index Assessment
+    ## Compliance Assessment
+    ## Health Risk Assessment
+    ## Environmental Risk Assessment
+    ## Recommendations
+    ## Overall Conclusion
+
+    Format your output as a single JSON object with these keys:
+    - "wqi": calculated/confirmed WQI score (float)
+    - "risk_level": "Low", "Medium", "High", or "Critical"
+    - "compliance_status": "Compliant", "Non-Compliant", or "Partially Compliant"
+    - "recommendations": Brief markdown list of core actionable recommendations.
+    - "report_markdown": The full, detailed markdown report using the sections above.
+
+    Do not include any extra text outside the JSON object.
     """
+
     try:
         response = client.models.generate_content(
-            model='gemini-1.5-flash',
+            model='gemini-2.5-flash',
             contents=prompt,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
             )
         )
         ai_res = json.loads(response.text)
+        recs = ai_res.get("recommendations", "")
+        if isinstance(recs, list):
+            recs = "\n".join([f"- {r}" if not str(r).strip().startswith("-") else str(r) for r in recs])
+        else:
+            recs = str(recs)
+
         return {
-            "wqi_score": wqi_score,
-            "wqi_classification": wqi_class,
-            "diagnostic_summary": ai_res.get("diagnostic_summary", "WQI Index calculated successfully."),
-            "recommendations": ai_res.get("recommendations", "Treatment advised based on classification.")
+            "report_text": str(ai_res.get("report_markdown", "")),
+            "wqi": ai_res.get("wqi", wqi_score),
+            "risk_level": str(ai_res.get("risk_level", "Medium")),
+            "recommendations": recs,
+            "compliance_status": str(ai_res.get("compliance_status", "Non-Compliant")),
+            "ai_model_used": "gemini-2.5-flash"
         }
     except Exception as e:
-        logger.error(f"Analysis Agent API run failed: {e}. Falling back.")
-        # Fallback to local parsing
-        return run_analysis_agent.__wrapped__(measurements, wqi_score, wqi_class, source_type)
+        logger.error(f"Gemini analysis run failed: {e}. Using rule-based fallback.")
+        return run_fallback_report(sample_metadata, measurements, wqi_score, wqi_class, standards, laboratory_profile)
 
-# ==========================================
-# 3. Report Generation Agent
-# ==========================================
-def run_report_agent(sample_metadata: Dict[str, Any], measurements: Dict[str, Any], analysis: Dict[str, Any]) -> str:
+def run_fallback_report(
+    sample_metadata: Dict[str, Any],
+    measurements: Dict[str, Any],
+    wqi_score: float,
+    wqi_class: str,
+    standards: List[Dict[str, Any]],
+    laboratory_profile: Dict[str, Any]
+) -> Dict[str, Any]:
     """
-    Synthesizes metadata, measurements, and diagnosis into a final markdown document.
+    Offline fallback rule-based report builder.
     """
-    client = get_genai_client()
-    if not client:
-        # Offline markdown fallback generator
-        lines = [
-            f"# Water Quality Assessment Report",
-            f"**Sample ID**: {sample_metadata.get('id')}",
-            f"**Location**: {sample_metadata.get('location')}",
-            f"**Date**: {sample_metadata.get('collection_date')}",
-            f"**Source**: {sample_metadata.get('source_type')}",
-            f"**Status**: {sample_metadata.get('status')}",
-            f"\n## Index Evaluation Scorecard",
-            f"- **Water Quality Index (WQI) Score**: {analysis.get('wqi_score')}",
-            f"- **Classification Grade**: {analysis.get('wqi_classification')}",
-            f"\n## Measured Laboratory Parameters",
-            "| Parameter | Measured Value | Standard Limit (WHO/EPA) |",
-            "| :--- | :---: | :---: |"
-        ]
-        for key, val in measurements.items():
-            if val is not None and key not in ["id", "sample_id", "recorded_at"]:
-                lines.append(f"| {key.replace('_', ' ').title()} | {val} | Referenced in guidelines |")
-        
-        lines.append(f"\n## AI Diagnostic Summary\n{analysis.get('diagnostic_summary')}")
-        lines.append(f"\n## Mitigation & Recommendations\n{analysis.get('recommendations')}")
-        return "\n".join(lines)
-
-    prompt = f"""
-    You are a Scientific Report Compiler. Create a comprehensive, publication-quality Water Quality Assessment Report in Markdown.
+    # 1. Compare parameters against standards to find exceedances
+    exceedances = []
+    std_map = {std["parameter_name"]: std for std in standards}
     
-    Inputs:
-    - Metadata: {json.dumps(sample_metadata, default=str)}
-    - Measurements: {json.dumps(measurements, default=str)}
-    - Analysis and Recommendations: {json.dumps(analysis, default=str)}
+    for key, val in measurements.items():
+        if val is None:
+            continue
+        try:
+            val_float = float(val)
+            std = std_map.get(key)
+            if std:
+                min_v = std.get("min_value")
+                max_v = std.get("max_value")
+                label = std.get("parameter_label") or key
+                unit = std.get("unit") or ""
+                
+                if min_v is not None and val_float < min_v:
+                    exceedances.append(f"{label} ({val_float} {unit}) is below minimum limit of {min_v} {unit}.")
+                if max_v is not None and val_float > max_v:
+                    exceedances.append(f"{label} ({val_float} {unit}) exceeds maximum limit of {max_v} {unit}.")
+        except ValueError:
+            # handle non-numeric parameters like odor/color
+            std = std_map.get(key)
+            if std and str(val).lower() not in ["clear", "odorless", "none", "n/a", "no"]:
+                exceedances.append(f"Observation of {std.get('parameter_label') or key} indicates potential anomaly: '{val}'.")
 
-    Structure the Markdown Report cleanly using these sections:
-    1. Report Header & Metadata Block
-    2. Executive Summary (Overview of status, index scores, and key highlights)
-    3. Laboratory Parameters Table (Contrast measured values side-by-side with referenced standards, colorizing or adding caution symbols to exceedances)
-    4. Diagnostic Interpretation (Detailed description of parameters, biological oxygen load, coliform hazards, chemical balance)
-    5. Action Plan & Recommendations (Step-by-step filtration, treatment, and usage restrictions)
+    # 2. Risk Level and Compliance
+    compliance = "Compliant" if len(exceedances) == 0 else "Non-Compliant"
+    
+    # Simple risk mapping
+    if wqi_score <= 50.0 and compliance == "Compliant":
+        risk = "Low"
+    elif wqi_score <= 75.0 or compliance == "Compliant":
+        risk = "Medium"
+    else:
+        risk = "High"
+        
+    # Elevate risk if critical parameter failed
+    critical_failed = any("e_coli" in e.lower() or "lead" in e.lower() or "mercury" in e.lower() for e in exceedances)
+    if critical_failed:
+        risk = "Critical"
 
-    Ensure high-grade terminology suitable for laboratory technicians, students, and academic researchers.
-    """
-    try:
-        response = client.models.generate_content(
-            model='gemini-1.5-flash',
-            contents=prompt
-        )
-        return response.text
-    except Exception as e:
-        logger.error(f"Report Agent API run failed: {e}. Generating baseline markdown.")
-        # Trigger offline compile
-        return run_report_agent.__wrapped__(sample_metadata, measurements, analysis)
+    # Action recommendations
+    recs = []
+    if compliance == "Non-Compliant":
+        recs.append("- Immediate chemical or biological filtration is advised.")
+        recs.append("- Restrict usage until follow-up confirmatory tests are run.")
+        if critical_failed:
+            recs.append("- **CAUTION:** High-risk contaminants detected. Boil/disinfect before any handling.")
+    else:
+        recs.append("- Maintain regular monitoring schedule.")
+        recs.append("- Current readings are within normal laboratory tolerances.")
+
+    rec_markdown = "\n".join(recs)
+
+    # 3. Compile Markdown
+    lines = [
+        f"# Water Quality Analysis Report (Offline Fallback)",
+        f"\n**Laboratory**: {laboratory_profile.get('laboratory_name')}",
+        f"\n**Accreditation**: {laboratory_profile.get('accreditation_number')}",
+        f"\n## Executive Summary",
+        f"This laboratory report assesses the quality of the {sample_metadata.get('sample_type')} sample registered under ID {sample_metadata.get('id')}.",
+        f"The sample was assessed mathematically as **{wqi_class}** with a Water Quality Index score of **{wqi_score}**.",
+        f"Compliance status is verified as **{compliance}** with a **{risk}** overall risk level.",
+        
+        f"\n## Sample Information",
+        f"- **Sample ID**: {sample_metadata.get('id')}",
+        f"- **Sample Name**: {sample_metadata.get('sample_name')}",
+        f"- **Sample Type**: {sample_metadata.get('sample_type')}",
+        f"- **Source Location**: {sample_metadata.get('source_location')}",
+        f"- **Collection Date**: {sample_metadata.get('collection_date')}",
+        f"- **Collected By**: {sample_metadata.get('collected_by') or 'N/A'}",
+        f"- **Received By**: {sample_metadata.get('received_by') or 'N/A'}",
+        f"- **Field Observation**: {sample_metadata.get('field_observation') or 'None recorded'}",
+        
+        f"\n## Physical Parameter Assessment",
+        f"Physical parameter entries (temperature, turbidity, color, odor) were evaluated against reference guidelines.",
+    ]
+    
+    physical_lines = []
+    for k, v in measurements.items():
+        std = std_map.get(k)
+        if std and std.get("parameter_category") == "Physical":
+            physical_lines.append(f"- **{std['parameter_label']}**: {v} {std['unit'] or ''}")
+    lines.extend(physical_lines if physical_lines else ["No physical parameters registered."])
+
+    lines.append("\n## Chemical Parameter Assessment")
+    chemical_lines = []
+    for k, v in measurements.items():
+        std = std_map.get(k)
+        if std and std.get("parameter_category") == "Chemical":
+            chemical_lines.append(f"- **{std['parameter_label']}**: {v} {std['unit'] or ''}")
+    lines.extend(chemical_lines if chemical_lines else ["No chemical parameters registered."])
+
+    lines.append("\n## Microbiological Assessment")
+    micro_lines = []
+    for k, v in measurements.items():
+        std = std_map.get(k)
+        if std and std.get("parameter_category") == "Microbiological":
+            micro_lines.append(f"- **{std['parameter_label']}**: {v} {std['unit'] or ''}")
+    lines.extend(micro_lines if micro_lines else ["No microbiological parameters registered."])
+
+    lines.extend([
+        f"\n## Water Quality Index Assessment",
+        f"- **WQI Value**: {wqi_score}",
+        f"- **WQI Category**: {wqi_class}",
+        f"- **Meaning**: The WQI represents the cumulative arithmetic score based on standard weights.",
+        
+        f"\n## Compliance Assessment",
+        "Assessment compared against official reference standards."
+    ])
+    if exceedances:
+        lines.append("The following parameters failed compliance thresholds:")
+        lines.extend([f"- {exc}" for exc in exceedances])
+    else:
+        lines.append("All measured parameters conform strictly to guidelines.")
+
+    lines.extend([
+        f"\n## Health Risk Assessment",
+        f"Overall biological and chemical health hazard risk is categorized as **{risk}** based on active guidelines.",
+        f"\n## Environmental Risk Assessment",
+        "Discharge and run-off guidelines reviewed. Organic and nutrient loading is evaluated based on BOD/COD ratios.",
+        f"\n## Recommendations",
+        rec_markdown,
+        f"\n## Overall Conclusion",
+        f"The laboratory evaluation certifies the water quality of this sample as {wqi_class}. Compliance status: {compliance}."
+    ])
+
+    return {
+        "report_text": "\n".join(lines),
+        "wqi": wqi_score,
+        "risk_level": risk,
+        "recommendations": rec_markdown,
+        "compliance_status": compliance,
+        "ai_model_used": "Offline Fallback Rules"
+    }

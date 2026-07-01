@@ -3,62 +3,42 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Water Quality AI Management System</title>
+    <title>Astrext Water Quality AI Management System</title>
     <link rel="stylesheet" href="styles.css">
+    <!-- Chart.js CDN for interactive data analytics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
+    <!-- Notification Toast Container -->
+    <div id="notification-container" class="notification-container"></div>
+
     <div class="app-container">
         
         <!-- SIDEBAR -->
         <aside class="sidebar">
             <!-- Logo Section -->
             <div class="glass-panel logo-section">
-                <h1>Aquasentinel AI</h1>
-                <p>Water Quality Analysis System • V1 MVP</p>
+                <h1>Astrext Aquasentinel</h1>
+                <p>Environmental Laboratory Monitoring • V1.1</p>
             </div>
 
-            <!-- Sample Ingress Registration Form -->
-            <div class="glass-panel registration-box">
-                <h2>Register Water Sample</h2>
-                <form id="register-sample-form">
-                    <div class="form-group">
-                        <label for="reg-location">Collection Location</label>
-                        <input type="text" id="reg-location" class="form-input" placeholder="e.g., Station 3A, River Jordan" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="reg-date">Collection Date/Time</label>
-                        <input type="datetime-local" id="reg-date" class="form-input" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="reg-source">Water Source Type</label>
-                        <select id="reg-source" class="form-input">
-                            <option value="Tap">Tap / Municipal</option>
-                            <option value="River">River / Stream</option>
-                            <option value="Lake">Lake / Reservoir</option>
-                            <option value="Well">Well / Groundwater</option>
-                            <option value="Wastewater">Wastewater Discharge</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="reg-notes">Field Observations</label>
-                        <input type="text" id="reg-notes" class="form-input" placeholder="e.g., Rainfall within 24h">
-                    </div>
-                    <button type="submit" class="btn">Register Sample</button>
-                </form>
-            </div>
-
-            <!-- List of Samples -->
-            <div class="glass-panel samples-list-box">
-                <div class="list-header">
-                    <h2>Registered Samples</h2>
-                    <span id="samples-count" class="status-badge status-registered">0</span>
+            <!-- Navigation Links -->
+            <div class="glass-panel nav-menu">
+                <div class="nav-item active" id="nav-dashboard" onclick="switchTab('dashboard')">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"></rect><rect x="14" y="3" width="7" height="5"></rect><rect x="14" y="12" width="7" height="9"></rect><rect x="3" y="16" width="7" height="5"></rect></svg>
+                    Dashboard
                 </div>
-                <div class="search-bar">
-                    <input type="text" id="search-location" class="form-input" placeholder="Search by location...">
+                <div class="nav-item" id="nav-samples" onclick="switchTab('samples')">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg>
+                    Water Samples
                 </div>
-                <div id="samples-list" class="samples-scroll">
-                    <!-- Sample items populated by JS -->
-                    <p style="text-align: center; color: var(--text-secondary); margin-top: 20px; font-size: 13px;">No samples found.</p>
+                <div class="nav-item" id="nav-register" onclick="switchTab('register')">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
+                    Register Sample
+                </div>
+                <div class="nav-item" id="nav-profile" onclick="switchTab('profile')">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                    Laboratory Profile
                 </div>
             </div>
         </aside>
@@ -66,174 +46,449 @@
         <!-- MAIN WORKSPACE -->
         <main class="main-content">
             
-            <!-- Default Welcome Display -->
-            <div id="welcome-panel" class="welcome-panel glass-panel">
-                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>
-                </svg>
-                <h2>Welcome to Aquasentinel AI</h2>
-                <p>Select a sample from the sidebar list or register a new sample to input laboratory readings and initiate AI water quality analysis.</p>
-            </div>
-
-            <!-- Ingress & Analysis Workspace (initially hidden) -->
-            <div id="workspace-panel" class="glass-panel" style="display: none;">
-                <!-- Header -->
-                <div class="workspace-header">
-                    <div class="workspace-title">
-                        <h2 id="current-sample-location">River Jordan - Station 3A</h2>
-                        <p id="current-sample-meta">ID: 12 • Registered on 2026-06-22 • Source: River</p>
+            <!-- 1. DASHBOARD VIEW -->
+            <section id="tab-view-dashboard" class="tab-content active">
+                <!-- Summary cards -->
+                <div class="dashboard-grid">
+                    <div class="stat-card primary">
+                        <span class="stat-card-title">Total Samples</span>
+                        <span id="dash-total" class="stat-card-value">0</span>
+                        <span class="stat-card-footer">All registered samples</span>
                     </div>
-                    <span id="current-sample-status" class="status-badge status-registered">Registered</span>
+                    <div class="stat-card success">
+                        <span class="stat-card-title">Completed Analysis</span>
+                        <span id="dash-completed" class="stat-card-value">0</span>
+                        <span class="stat-card-footer">AI Reports compiled</span>
+                    </div>
+                    <div class="stat-card warning">
+                        <span class="stat-card-title">Pending Analysis</span>
+                        <span id="dash-pending" class="stat-card-value">0</span>
+                        <span class="stat-card-footer">Awaiting measurements</span>
+                    </div>
                 </div>
 
-                <!-- Step 1: Parameter Readings Form -->
-                <form id="measurements-form" style="margin-top: 20px;">
-                    <div class="parameter-grid">
+                <!-- Sample type breakdown widgets -->
+                <div class="dashboard-grid" style="grid-template-columns: repeat(6, 1fr);">
+                    <div class="stat-card" style="padding: 12px;">
+                        <span style="font-size: 10px; color: var(--text-secondary);">Drinking Water</span>
+                        <span id="dash-type-drinking" style="font-size: 20px; font-weight: 700;">0</span>
+                    </div>
+                    <div class="stat-card" style="padding: 12px;">
+                        <span style="font-size: 10px; color: var(--text-secondary);">Surface Water</span>
+                        <span id="dash-type-surface" style="font-size: 20px; font-weight: 700;">0</span>
+                    </div>
+                    <div class="stat-card" style="padding: 12px;">
+                        <span style="font-size: 10px; color: var(--text-secondary);">Waste Water</span>
+                        <span id="dash-type-waste" style="font-size: 20px; font-weight: 700;">0</span>
+                    </div>
+                    <div class="stat-card" style="padding: 12px;">
+                        <span style="font-size: 10px; color: var(--text-secondary);">Industrial</span>
+                        <span id="dash-type-industrial" style="font-size: 20px; font-weight: 700;">0</span>
+                    </div>
+                    <div class="stat-card" style="padding: 12px;">
+                        <span style="font-size: 10px; color: var(--text-secondary);">Irrigation</span>
+                        <span id="dash-type-irrigation" style="font-size: 20px; font-weight: 700;">0</span>
+                    </div>
+                    <div class="stat-card" style="padding: 12px;">
+                        <span style="font-size: 10px; color: var(--text-secondary);">Groundwater</span>
+                        <span id="dash-type-ground" style="font-size: 20px; font-weight: 700;">0</span>
+                    </div>
+                </div>
+
+                <!-- Quick Actions -->
+                <div class="quick-actions-bar">
+                    <button class="quick-action-btn" onclick="switchTab('register')">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                        Register New Sample
+                    </button>
+                    <button class="quick-action-btn" onclick="switchTab('samples')">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                        Browse Samples Manager
+                    </button>
+                </div>
+
+                <!-- Charts Display Grid -->
+                <div class="charts-grid">
+                    <div class="glass-panel chart-card">
+                        <h3>Samples Type Distribution</h3>
+                        <div class="chart-wrapper">
+                            <canvas id="chart-samples-by-type"></canvas>
+                        </div>
+                    </div>
+                    <div class="glass-panel chart-card">
+                        <h3>Monthly Registration Trends</h3>
+                        <div class="chart-wrapper">
+                            <canvas id="chart-monthly-trends"></canvas>
+                        </div>
+                    </div>
+                    <div class="glass-panel chart-card">
+                        <h3>Water Quality Index (WQI) Trends</h3>
+                        <div class="chart-wrapper">
+                            <canvas id="chart-wqi-trends"></canvas>
+                        </div>
+                    </div>
+                    <div class="glass-panel chart-card">
+                        <h3>Compliance Status Distribution</h3>
+                        <div class="chart-wrapper">
+                            <canvas id="chart-compliance-dist"></canvas>
+                        </div>
+                    </div>
+                    <div class="glass-panel chart-card" style="grid-column: span 2;">
+                        <h3>Top Failed Laboratory Parameters</h3>
+                        <div class="chart-wrapper">
+                            <canvas id="chart-failed-parameters"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Activity list -->
+                <div class="glass-panel">
+                    <h3 style="font-size: 15px; font-weight: 600; margin-bottom: 12px;">Recent Lab Registrations</h3>
+                    <div class="results-table-container">
+                        <table class="results-table">
+                            <thead>
+                                <tr>
+                                    <th>Sample ID</th>
+                                    <th>Sample Name</th>
+                                    <th>Sample Type</th>
+                                    <th>Registration Date</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recent-activities-list">
+                                <tr>
+                                    <td colspan="5" style="text-align: center; color: var(--text-secondary);">No active records.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+
+            <!-- 2. WATER SAMPLES MANAGEMENT VIEW -->
+            <section id="tab-view-samples" class="tab-content">
+                <div class="samples-manager">
+                    
+                    <!-- Left Sidebar pane: Sample Search, filter and list -->
+                    <div class="glass-panel samples-sidebar">
+                        <div class="search-filters-box">
+                            <h2>Browse Samples</h2>
+                            <input type="text" id="search-input" class="form-input" placeholder="Search by name, location, personnel...">
+                            
+                            <div class="filter-row">
+                                <select id="filter-type" class="form-input form-select" onchange="applyFilters()">
+                                    <option value="">All Types</option>
+                                    <option value="Drinking Water">Drinking Water</option>
+                                    <option value="Surface Water">Surface Water</option>
+                                    <option value="Waste Water">Waste Water</option>
+                                    <option value="Industrial Effluent">Industrial Effluent</option>
+                                    <option value="Irrigation Water">Irrigation Water</option>
+                                    <option value="Groundwater">Groundwater</option>
+                                </select>
+                                <select id="filter-status" class="form-input form-select" onchange="applyFilters()">
+                                    <option value="">All Status</option>
+                                    <option value="Registered">Registered</option>
+                                    <option value="Measured">Measured</option>
+                                    <option value="Analyzed">Analyzed</option>
+                                </select>
+                            </div>
+                            
+                            <div class="sort-row">
+                                <select id="sort-by" class="form-input form-select" onchange="applyFilters()">
+                                    <option value="registration_date">Registration Date</option>
+                                    <option value="sample_name">Sample Name</option>
+                                    <option value="wqi">WQI Score</option>
+                                </select>
+                                <select id="sort-order" class="form-input form-select" onchange="applyFilters()">
+                                    <option value="desc">Desc</option>
+                                    <option value="asc">Asc</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Sample items scrollable list -->
+                        <div id="samples-list-manager" class="samples-list-container">
+                            <!-- Populated dynamically via javascript -->
+                            <p style="text-align: center; color: var(--text-secondary); margin-top: 20px;">No samples loaded.</p>
+                        </div>
+
+                        <!-- Pagination controls -->
+                        <div class="pagination-bar">
+                            <button id="btn-page-prev" class="pagination-btn" onclick="changePage(-1)" disabled>Previous</button>
+                            <span id="txt-page-info" style="font-size: 12px; color: var(--text-secondary);">Page 1</span>
+                            <button id="btn-page-next" class="pagination-btn" onclick="changePage(1)" disabled>Next</button>
+                        </div>
+                    </div>
+
+                    <!-- Right pane: Detail and workspace panel -->
+                    <div class="glass-panel" style="overflow: hidden;">
                         
-                        <!-- Physical parameters -->
-                        <div class="param-category">
-                            <h3>Physical Parameters</h3>
-                            <div class="form-group">
-                                <label for="m-temp">Temperature (°C)</label>
-                                <input type="number" step="any" id="m-temp" class="form-input">
-                            </div>
-                            <div class="form-group">
-                                <label for="m-turbidity">Turbidity (NTU)</label>
-                                <input type="number" step="any" id="m-turbidity" class="form-input">
-                            </div>
-                            <div class="form-group">
-                                <label for="m-conductivity">Conductivity (µS/cm)</label>
-                                <input type="number" step="any" id="m-conductivity" class="form-input">
-                            </div>
-                            <div class="form-group">
-                                <label for="m-tds">Total Dissolved Solids (mg/L)</label>
-                                <input type="number" step="any" id="m-tds" class="form-input">
-                            </div>
-                            <div class="form-group">
-                                <label for="m-color">Water Color</label>
-                                <input type="text" id="m-color" class="form-input" placeholder="e.g., Clear, Brownish">
-                            </div>
-                            <div class="form-group">
-                                <label for="m-odor">Water Odor</label>
-                                <input type="text" id="m-odor" class="form-input" placeholder="e.g., Odorless, Chlorinated">
-                            </div>
+                        <!-- Empty selection welcome panel -->
+                        <div id="details-welcome-panel" class="welcome-panel">
+                            <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>
+                            </svg>
+                            <h2>Sample Workspace Details</h2>
+                            <p>Select a registered water sample from the sidebar list to modify parameters, verify standards, and run Gemini AI reports.</p>
                         </div>
 
-                        <!-- Chemical parameters -->
-                        <div class="param-category">
-                            <h3>Chemical Parameters</h3>
-                            <div class="form-group">
-                                <label for="m-ph">pH Value</label>
-                                <input type="number" step="any" id="m-ph" class="form-input">
+                        <!-- Main workspace (hidden until sample selected) -->
+                        <div id="details-active-workspace" class="sample-detail-workspace" style="display: none;">
+                            <!-- Header -->
+                            <div class="workspace-header">
+                                <div class="workspace-title">
+                                    <h2 id="active-sample-title">Tap Water</h2>
+                                    <p id="active-sample-meta">ID: 0 • Registered: YYYY-MM-DD</p>
+                                </div>
+                                <span id="active-sample-status-badge" class="status-badge status-registered">Registered</span>
                             </div>
-                            <div class="form-group">
-                                <label for="m-do">Dissolved Oxygen (mg/L)</label>
-                                <input type="number" step="any" id="m-do" class="form-input">
-                            </div>
-                            <div class="form-group">
-                                <label for="m-bod">Biological Oxygen Demand (mg/L)</label>
-                                <input type="number" step="any" id="m-bod" class="form-input">
-                            </div>
-                            <div class="form-group">
-                                <label for="m-cod">Chemical Oxygen Demand (mg/L)</label>
-                                <input type="number" step="any" id="m-cod" class="form-input">
-                            </div>
-                            <div class="form-group">
-                                <label for="m-nitrate">Nitrate (mg/L)</label>
-                                <input type="number" step="any" id="m-nitrate" class="form-input">
-                            </div>
-                            <div class="form-group">
-                                <label for="m-phosphate">Phosphate (mg/L)</label>
-                                <input type="number" step="any" id="m-phosphate" class="form-input">
-                            </div>
-                            <div class="form-group">
-                                <label for="m-chloride">Chloride (mg/L)</label>
-                                <input type="number" step="any" id="m-chloride" class="form-input">
-                            </div>
-                            <div class="form-group">
-                                <label for="m-hardness">Total Hardness (mg/L)</label>
-                                <input type="number" step="any" id="m-hardness" class="form-input">
-                            </div>
-                            <div class="form-group">
-                                <label for="m-alkalinity">Total Alkalinity (mg/L)</label>
-                                <input type="number" step="any" id="m-alkalinity" class="form-input">
-                            </div>
-                        </div>
 
-                        <!-- Microbiological parameters -->
-                        <div class="param-category">
-                            <h3>Microbiological Parameters</h3>
-                            <div class="form-group">
-                                <label for="m-total-coliforms">Total Coliforms (CFU/100mL)</label>
-                                <input type="number" step="any" id="m-total-coliforms" class="form-input">
+                            <!-- Section 1: Edit Sample Metadata -->
+                            <div class="glass-panel" style="background: rgba(11, 15, 25, 0.2); padding: 18px;">
+                                <h3 style="font-size: 13px; font-weight: 600; color: var(--primary); margin-bottom: 12px;">Sample Registry Information</h3>
+                                <form id="edit-sample-metadata-form" onsubmit="handleSaveSampleMetadata(event)">
+                                    <div class="form-group row-2">
+                                        <div>
+                                            <label for="edit-sample-name">Sample Name</label>
+                                            <input type="text" id="edit-sample-name" class="form-input" required>
+                                        </div>
+                                        <div>
+                                            <label for="edit-sample-type">Sample Type</label>
+                                            <select id="edit-sample-type" class="form-input form-select" required>
+                                                <option value="Drinking Water">Drinking Water</option>
+                                                <option value="Surface Water">Surface Water</option>
+                                                <option value="Waste Water">Waste Water</option>
+                                                <option value="Industrial Effluent">Industrial Effluent</option>
+                                                <option value="Irrigation Water">Irrigation Water</option>
+                                                <option value="Groundwater">Groundwater</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="form-group row-2">
+                                        <div>
+                                            <label for="edit-source-location">Source Location</label>
+                                            <input type="text" id="edit-source-location" class="form-input" required>
+                                        </div>
+                                        <div>
+                                            <label for="edit-collection-date">Collection Date/Time</label>
+                                            <input type="datetime-local" id="edit-collection-date" class="form-input" required>
+                                        </div>
+                                    </div>
+                                    <div class="form-group row-2">
+                                        <div>
+                                            <label for="edit-collected-by">Collected By</label>
+                                            <input type="text" id="edit-collected-by" class="form-input">
+                                        </div>
+                                        <div>
+                                            <label for="edit-received-by">Received By</label>
+                                            <input type="text" id="edit-received-by" class="form-input">
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="edit-field-observation">Field Observations</label>
+                                        <input type="text" id="edit-field-observation" class="form-input" required>
+                                    </div>
+                                    
+                                    <div style="display: flex; gap: 10px; margin-top: 10px;">
+                                        <button type="submit" class="btn" style="flex: 2;">Save Registry Changes</button>
+                                        <button type="button" class="btn btn-danger" style="flex: 1;" onclick="handleDeleteSampleClick()">Delete Record</button>
+                                    </div>
+                                </form>
                             </div>
-                            <div class="form-group">
-                                <label for="m-fecal-coliforms">Fecal Coliforms (CFU/100mL)</label>
-                                <input type="number" step="any" id="m-fecal-coliforms" class="form-input">
-                            </div>
-                            <div class="form-group">
-                                <label for="m-ecoli">E. Coli count (CFU/100mL)</label>
-                                <input type="number" step="any" id="m-ecoli" class="form-input">
-                            </div>
-                            <div class="form-group">
-                                <label for="m-plate-count">Total Plate Count (CFU/mL)</label>
-                                <input type="number" step="any" id="m-plate-count" class="form-input">
-                            </div>
-                        </div>
 
+                            <!-- Section 2: Laboratory Parameter Entry -->
+                            <div class="glass-panel" style="background: rgba(11, 15, 25, 0.2); padding: 18px;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                                    <h3 style="font-size: 13px; font-weight: 600; color: var(--primary);">Save Laboratory Readings</h3>
+                                    <span style="font-size: 11px; color: var(--text-secondary);">Displaying parameters for type: <b id="lbl-parameter-type">Drinking Water</b></span>
+                                </div>
+                                <form id="dynamic-measurements-form" onsubmit="handleSaveMeasurements(event)">
+                                    <!-- Dynamic parameter input fields will be injected here grouped by category -->
+                                    <div id="dynamic-parameter-inputs" class="parameter-grid"></div>
+                                    
+                                    <div style="margin-top: 16px;">
+                                        <button type="submit" class="btn">Commit Laboratory Results</button>
+                                    </div>
+                                </form>
+
+                                <!-- Warnings and Validation panels -->
+                                <div id="val-errors-box" class="alert-box alert-danger" style="display: none;">
+                                    <h4>Validation Failures</h4>
+                                    <ul id="val-errors-list"></ul>
+                                </div>
+                                <div id="val-warnings-box" class="alert-box alert-warning" style="display: none;">
+                                    <h4>Validation Warnings</h4>
+                                    <ul id="val-warnings-list"></ul>
+                                </div>
+                            </div>
+
+                            <!-- Section 3: Laboratory Results Table -->
+                            <div class="glass-panel" id="sec-lab-results-display" style="background: rgba(11, 15, 25, 0.2); padding: 18px; display: none;">
+                                <h3 style="font-size: 13px; font-weight: 600; color: var(--primary); margin-bottom: 12px;">Current Laboratory Readings</h3>
+                                <div class="results-table-container">
+                                    <table class="results-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Parameter Name</th>
+                                                <th>Measured Value</th>
+                                                <th>Reference Limit</th>
+                                                <th>Unit</th>
+                                                <th>Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="tbl-lab-results-body"></tbody>
+                                    </table>
+                                </div>
+                                <div style="margin-top: 12px;">
+                                    <button type="button" id="btn-trigger-analysis" class="btn" style="background: linear-gradient(135deg, #10B981 0%, #059669 100%);" onclick="handleTriggerAIReport()">
+                                        Generate Gemini AI Report
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Section 4: AI Analysis & WQI Scorecard -->
+                            <div id="analysis-report-section" class="glass-panel" style="background: rgba(11, 15, 25, 0.2); padding: 18px; display: none;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                                    <h3 style="font-size: 13px; font-weight: 600; color: var(--primary);">Gemini AI Report & WQI Evaluation</h3>
+                                    
+                                    <!-- History Select dropdown -->
+                                    <div class="report-history-select">
+                                        <select id="report-history-dropdown" class="form-input form-select" style="padding: 6px 12px; font-size: 12px;" onchange="handleSelectHistoricalReport(this.value)">
+                                            <option value="">Latest Report</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="wqi-card-container">
+                                    <div class="wqi-gauge">
+                                        <span style="font-size: 10px; text-transform: uppercase; color: var(--text-secondary); font-weight: 600;">Water Quality Index</span>
+                                        <div id="active-wqi-score" class="wqi-number">--</div>
+                                        <span id="active-wqi-class" class="wqi-grade grade-good">--</span>
+                                    </div>
+                                    <div class="wqi-details">
+                                        <p style="font-size: 13px;"><b>Compliance Status:</b> <span id="active-compliance-lbl" style="font-weight: 600;">--</span></p>
+                                        <p style="font-size: 13px;"><b>Risk Level:</b> <span id="active-risk-lbl" style="font-weight: 600;">--</span></p>
+                                        <div style="font-size: 12px; color: var(--text-secondary); margin-top: 6px;">
+                                            <b>Mitigation Advice:</b>
+                                            <div id="active-recommendations-lbl" style="margin-top: 4px; line-height: 1.4;">--</div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div style="display: flex; gap: 10px; margin-top: 16px; margin-bottom: 16px;">
+                                    <button class="btn btn-secondary" onclick="handleDownloadPDF()">Download Branded PDF Report</button>
+                                    <button class="btn btn-secondary" onclick="handleTriggerAIReport(true)">Regenerate Using Gemini</button>
+                                </div>
+
+                                <!-- Markdown full report preview -->
+                                <div id="active-report-markdown" class="report-view glass-panel" style="background: rgba(11, 15, 25, 0.5); padding: 20px;">
+                                    <!-- Populated dynamically -->
+                                </div>
+                            </div>
+
+                        </div>
                     </div>
 
-                    <!-- Ingress Submission -->
-                    <div style="margin-top: 24px; display: flex; gap: 12px;">
-                        <button type="submit" class="btn" style="flex: 1;">Save Lab Measurements</button>
-                        <button type="button" id="trigger-analysis-btn" class="btn" style="flex: 1; background: linear-gradient(135deg, #10B981 0%, #059669 100%);" disabled>
-                            Generate AI Quality Report
-                        </button>
-                    </div>
-                </form>
-
-                <!-- Warnings and Errors Ingress Panel -->
-                <div id="validation-errors-box" class="alert-box alert-danger" style="display: none;">
-                    <h4>Validation Rejection Errors</h4>
-                    <ul id="validation-errors-list"></ul>
                 </div>
-                <div id="validation-warnings-box" class="alert-box alert-warning" style="display: none;">
-                    <h4>Validation Warnings</h4>
-                    <ul id="validation-warnings-list"></ul>
+            </section>
+
+
+            <!-- 3. SAMPLE REGISTRATION VIEW -->
+            <section id="tab-view-register" class="tab-content">
+                <div class="glass-panel" style="max-width: 650px; margin: 0 auto;">
+                    <h2 style="font-size: 20px; font-weight: 700; color: var(--primary); margin-bottom: 6px;">Water Sample Registration</h2>
+                    <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 20px;">Register a sample below before recording physical, chemical or biological parameter measurements.</p>
+                    
+                    <form id="new-sample-register-form" onsubmit="handleRegisterNewSample(event)">
+                        <div class="form-group">
+                            <label for="new-sample-name">Sample Name / Identifier</label>
+                            <input type="text" id="new-sample-name" class="form-input" placeholder="e.g. River Station 4A Inflow" required>
+                        </div>
+                        
+                        <div class="form-group row-2">
+                            <div>
+                                <label for="new-sample-type">Sample Classification Type</label>
+                                <select id="new-sample-type" class="form-input form-select" required>
+                                    <option value="Drinking Water">Drinking Water</option>
+                                    <option value="Surface Water">Surface Water</option>
+                                    <option value="Waste Water">Waste Water</option>
+                                    <option value="Industrial Effluent">Industrial Effluent</option>
+                                    <option value="Irrigation Water">Irrigation Water</option>
+                                    <option value="Groundwater">Groundwater</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="new-source-location">Source Location</label>
+                                <input type="text" id="new-source-location" class="form-input" placeholder="e.g. Sector 4 East, City Reservoirs" required>
+                            </div>
+                        </div>
+
+                        <div class="form-group row-2">
+                            <div>
+                                <label for="new-collection-date">Collection Date/Time</label>
+                                <input type="datetime-local" id="new-collection-date" class="form-input" required>
+                            </div>
+                            <div>
+                                <label for="new-collected-by">Collected By (Personnel)</label>
+                                <input type="text" id="new-collected-by" class="form-input" placeholder="e.g. Dr. Arthur Pendelton" required>
+                            </div>
+                        </div>
+
+                        <div class="form-group row-2">
+                            <div>
+                                <label for="new-received-by">Received By (Lab Personnel)</label>
+                                <input type="text" id="new-received-by" class="form-input" placeholder="e.g. Specialist Sarah Connor" required>
+                            </div>
+                            <div>
+                                <label for="new-field-observation">Field Observation / Condition on Receipt</label>
+                                <input type="text" id="new-field-observation" class="form-input" placeholder="e.g. Water appears clear, no odors detected" required>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn" style="margin-top: 10px;">Complete Sample Ingress Registration</button>
+                    </form>
                 </div>
+            </section>
 
-                <!-- Step 2: Diagnostic & Markdown Report View -->
-                <div id="analysis-report-box" style="margin-top: 32px; border-top: 1px solid var(--border-card); padding-top: 24px; display: none;">
-                    <div class="workspace-header">
-                        <div class="workspace-title">
-                            <h2>AI Diagnostic Evaluation</h2>
-                            <p>Derived by multi-agent analysis checks against WHO thresholds.</p>
-                        </div>
-                        <button type="button" class="btn" style="width: auto; padding: 8px 16px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-card);" onclick="window.print()">
-                            Print/Save Report
-                        </button>
-                    </div>
 
-                    <div class="wqi-card-container">
-                        <div class="wqi-gauge">
-                            <span style="font-size: 11px; text-transform: uppercase; color: var(--text-secondary);">Water Quality Index</span>
-                            <div id="wqi-score-num" class="wqi-number">--</div>
-                            <span id="wqi-classification-grade" class="wqi-grade grade-good">--</span>
+            <!-- 4. LABORATORY PROFILE VIEW -->
+            <section id="tab-view-profile" class="tab-content">
+                <div class="glass-panel" style="max-width: 650px; margin: 0 auto;">
+                    <h2 style="font-size: 20px; font-weight: 700; color: var(--primary); margin-bottom: 6px;">Laboratory Profile Configurations</h2>
+                    <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 20px;">Provide accreditation details and name branding to automatically compile on PDF reports.</p>
+                    
+                    <form id="lab-profile-form" onsubmit="handleSaveLabProfile(event)">
+                        <div class="form-group">
+                            <label for="prof-lab-name">Laboratory Name</label>
+                            <input type="text" id="prof-lab-name" class="form-input" required>
                         </div>
-                        <div class="wqi-details">
-                            <p id="analysis-summary-preview" style="color: var(--text-secondary); font-size: 14px; line-height: 1.5;">
-                                AI Diagnosis is ready. Read the synthesized report document below.
-                            </p>
+                        
+                        <div class="form-group">
+                            <label for="prof-lab-address">Physical Address</label>
+                            <input type="text" id="prof-lab-address" class="form-input" required>
                         </div>
-                    </div>
 
-                    <!-- full report rendering box -->
-                    <div id="report-markdown-preview" class="report-view glass-panel">
-                        <!-- Markdown text injected here -->
-                    </div>
+                        <div class="form-group row-2">
+                            <div>
+                                <label for="prof-lab-email">Contact Email</label>
+                                <input type="email" id="prof-lab-email" class="form-input" required>
+                            </div>
+                            <div>
+                                <label for="prof-lab-phone">Contact Phone</label>
+                                <input type="text" id="prof-lab-phone" class="form-input" required>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="prof-lab-accreditation">Official Accreditation Number</label>
+                            <input type="text" id="prof-lab-accreditation" class="form-input" required>
+                        </div>
+
+                        <button type="submit" class="btn" style="margin-top: 10px;">Save Profile Specifications</button>
+                    </form>
                 </div>
-
-            </div>
+            </section>
 
         </main>
     </div>
